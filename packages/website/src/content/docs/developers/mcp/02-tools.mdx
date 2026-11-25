@@ -19,7 +19,7 @@ The Access column comes from each tool's MCP annotations:
 
 - <Badge>Read</Badge> marks the 49 tools that only read data.
 - <Badge variant="accent">Writes</Badge> marks the 17 tools that make additive or reversible changes, such as creating a program, restoring an athlete, or syncing history. They run without a prompt.
-- <Badge variant="warning">Confirms</Badge> marks the 27 tools that edit or remove existing data, publish, send, or log results. The server asks you to approve each call and refuses the call without approval.
+- <Badge variant="warning">Confirms</Badge> marks the 28 tools that edit or remove existing data, publish, send, or log results. The server asks you to approve each call and refuses the call without approval.
 
 `workout_build` also asks for approval when you ask it to publish in the same call.
 
@@ -147,6 +147,7 @@ Available to every account on the main hosted endpoint and from both local serve
 | --- | --- | --- |
 | `athlete_session_create` | Create a training session | <Badge variant="accent">Writes</Badge> |
 | `athlete_session_add_exercises` | Add exercises to a session | <Badge variant="accent">Writes</Badge> |
+| `athlete_session_add_to_block` | Make a superset in a session | <Badge variant="warning">Confirms</Badge> |
 | `athlete_session_remove` | Remove a session | <Badge variant="warning">Confirms</Badge> |
 | `athlete_log_session` | Log a full session | <Badge variant="warning">Confirms</Badge> |
 | `athlete_log_set` | Log one set | <Badge variant="warning">Confirms</Badge> |

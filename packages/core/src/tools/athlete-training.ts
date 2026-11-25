@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
+  athleteAddToBlockArgsSchema,
   athleteExerciseCatalogOutputSchema,
   athletePrescribeSetArgsSchema,
   athletePrefsSchema,
@@ -14,6 +15,7 @@ import {
   athleteExerciseNoteOutputSchema,
   athleteWorkoutsOutputSchema,
   athleteWorkingMaxListSchema,
+  blockExercisesAddedOutputSchema,
   dateString,
   exerciseHistoryOutputSchema,
   exerciseStatsSchema,
@@ -32,6 +34,7 @@ import {
   userSimpleSchema,
 } from "@trainheroic-unofficial/dto";
 import {
+  addExercisesToBlock,
   addExercisesToWorkout,
   coerceInt,
   createPersonalWorkout,
@@ -497,9 +500,10 @@ function registerSessionTools(server: McpServer, ctx: AthleteContext): void {
       description:
         "Add one or more exercises to a personal workout session. Get workoutId from " +
         "athlete_session_create. Each item needs an exerciseId (from athlete_exercises) and a " +
-        "1-based order. Returns saved workout set objects: each top-level id is a " +
-        "savedWorkoutSetId and savedWorkoutSetExercises[].id is a savedWorkoutSetExerciseId " +
-        "— both needed for athlete_log_set.",
+        "1-based order. Each exercise lands in its own block; to group exercises into a superset, " +
+        "add the first here and the rest with athlete_session_add_to_block. Returns saved workout " +
+        "set objects: each top-level id is a savedWorkoutSetId and savedWorkoutSetExercises[].id " +
+        "is a savedWorkoutSetExerciseId — both needed for athlete_log_set.",
       inputSchema: {
         workoutId: idParam,
         exercises: z
@@ -638,6 +642,19 @@ export function mapSessionExercises(
   });
 }
 
+/** Kept out of registerLogTool to hold it under the max-lines-per-function cap. */
+const PRESCRIBE_SET_DESCRIPTION =
+  "Athlete-facing write: set the planned reps and/or weight for one of your scheduled " +
+  "workout sets WITHOUT recording it as performed. Use this when you know the target load " +
+  "before training but have not completed the set yet. The set stays open and nothing is " +
+  "added to exercise history. param1 is reps and param2 is weight; pass one sets[] entry per " +
+  "planned set. This write REPLACES the selected exercise's whole prescription, so include " +
+  "every planned set and every value you want to keep; an omitted param is cleared. Get " +
+  "savedWorkoutSetId + savedWorkoutSetExerciseId from athlete_log_targets. To record actual " +
+  "completed results, use athlete_log_set instead. On a personal session it also sets the " +
+  "session plan, so the app shows the new set count (planRowsUpdated); a coach-scheduled " +
+  "plan is left as the coach wrote it. Requires confirmation (elicitation or confirm:true).";
+
 /** The gated set-logging writes (by saved-set id, and the by-exercise ad-hoc session). */
 function registerLogTool(server: McpServer, ctx: AthleteContext): void {
   server.registerTool(
@@ -726,16 +743,7 @@ function registerLogTool(server: McpServer, ctx: AthleteContext): void {
     "athlete_prescribe_set",
     {
       title: "Set your prescribed reps/weight without logging",
-      description:
-        "Athlete-facing write: set the planned reps and/or weight for one of your scheduled " +
-        "workout sets WITHOUT recording it as performed. Use this when you know the target load " +
-        "before training but have not completed the set yet. The set stays open and nothing is " +
-        "added to exercise history. param1 is reps and param2 is weight; pass one sets[] entry per " +
-        "planned set. This write REPLACES the selected exercise's whole prescription, so include " +
-        "every planned set and every value you want to keep; an omitted param is cleared. Get " +
-        "savedWorkoutSetId + savedWorkoutSetExerciseId from athlete_log_targets. To record actual " +
-        "completed results, use athlete_log_set instead. Requires confirmation (elicitation or " +
-        "confirm:true).",
+      description: PRESCRIBE_SET_DESCRIPTION,
       inputSchema: { ...athletePrescribeSetArgsSchema.shape, confirm: z.boolean().optional() },
       outputSchema: toolOutputSchema(setPrescriptionOutputSchema),
       annotations: DESTRUCTIVE,
@@ -799,6 +807,49 @@ function registerSwapTool(server: McpServer, ctx: AthleteContext): void {
           await swapAthleteExercise(ctx.client, {
             savedWorkoutSetExerciseId: sweId,
             exerciseId: exId,
+          }),
+        );
+      }),
+  );
+}
+
+/** Superset building on a personal session, kept apart to stay under the max-lines-per-function cap. */
+function registerBlockTool(server: McpServer, ctx: AthleteContext): void {
+  server.registerTool(
+    "athlete_session_add_to_block",
+    {
+      title: "Add exercises to a block of a personal session (superset)",
+      description:
+        "Athlete-facing write: add library exercises to an existing block of one of your personal " +
+        "sessions, turning it into a superset (A1, A2, ...). TrainHeroic has no separate superset " +
+        "object; a block holding several exercises is one. Give the session's date, the block's " +
+        "savedWorkoutSetId (from athlete_log_targets or athlete_session_add_exercises) and, per " +
+        "exercise, its exerciseId (from athlete_exercises) and planned sets (param1, param2 in the " +
+        "exercise's own units; one entry per set). Returns each added exercise's " +
+        "savedWorkoutSetExerciseId for athlete_log_set (null if the day's read does not show it " +
+        "yet). Coach-scheduled workouts are refused. Requires confirmation (elicitation or " +
+        "confirm:true).",
+      inputSchema: { ...athleteAddToBlockArgsSchema.shape, confirm: z.boolean().optional() },
+      outputSchema: toolOutputSchema(blockExercisesAddedOutputSchema),
+      annotations: DESTRUCTIVE,
+    },
+    ({ date, savedWorkoutSetId, exercises, confirm }, extra) =>
+      attempt(async () => {
+        const id = toId(savedWorkoutSetId);
+        const blocked = confirmGate(
+          extra,
+          `Add ${exercises.length} exercise(s) to block ${id} of your personal session on ${date}? This changes the session plan.`,
+          confirm,
+        );
+        if (blocked) return blocked;
+        return jsonResult(
+          await addExercisesToBlock(ctx.client, {
+            date,
+            savedWorkoutSetId: id,
+            exercises: exercises.map((ex) => ({
+              exerciseId: toId(ex.exerciseId),
+              sets: ex.sets.map((set) => definedProps({ param1: set.param1, param2: set.param2 })),
+            })),
           }),
         );
       }),
@@ -884,4 +935,5 @@ export function registerAthleteTrainingTools(server: McpServer, ctx: AthleteCont
   registerExerciseNoteTool(server, ctx);
   registerLogTool(server, ctx);
   registerSwapTool(server, ctx);
+  registerBlockTool(server, ctx);
 }

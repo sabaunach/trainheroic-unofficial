@@ -19,6 +19,7 @@ export * from "./athlete";
 export * from "./exercise-history";
 export * from "./coach-athlete-calendar";
 export * from "./athlete-set-write";
+export * from "./athlete-plan-write";
 export * from "./athlete-workout-note";
 export * from "./athlete-exercise-note";
 export * from "./workout-export";

@@ -97,6 +97,20 @@ export const setLogOutputSchema = z.object({
 export const setPrescriptionOutputSchema = z.object({
   savedWorkoutSetId: z.number(),
   exercisesPrescribed: z.number().int().nonnegative(),
+  /** Plan (template) rows also updated; nonzero only on the athlete's own personal sessions. */
+  planRowsUpdated: z.number().int().nonnegative().optional(),
+});
+
+export const blockExercisesAddedOutputSchema = z.object({
+  savedWorkoutSetId: z.number(),
+  exercisesInBlock: z.number().int().nonnegative(),
+  added: z.array(
+    z.object({
+      exerciseId: z.number(),
+      title: nullableString,
+      savedWorkoutSetExerciseId: nullableNumber,
+    }),
+  ),
 });
 
 export const exerciseSwapOutputSchema = z.object({

@@ -120,6 +120,7 @@ export const TOOL_SUMMARIES: Record<string, string> = {
   athlete_log_targets: "What to log today",
   athlete_session_create: "Create a training session",
   athlete_session_add_exercises: "Add exercises to a session",
+  athlete_session_add_to_block: "Make a superset in a session",
   athlete_session_remove: "Remove a session",
   athlete_log_session: "Log a full session",
   athlete_log_set: "Log one set",
@@ -259,6 +260,7 @@ export const ATHLETE_GROUP_NAMES: { title: string; tools: string[] }[] = [
     tools: [
       "athlete_session_create",
       "athlete_session_add_exercises",
+      "athlete_session_add_to_block",
       "athlete_session_remove",
       "athlete_log_session",
       "athlete_log_set",

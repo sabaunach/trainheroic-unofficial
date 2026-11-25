@@ -125,6 +125,7 @@ export const ATHLETE_READ_TOOLS: readonly string[] = [
 export const ATHLETE_WRITE_TOOLS: readonly string[] = [
   "athlete_session_create",
   "athlete_session_add_exercises",
+  "athlete_session_add_to_block",
   "athlete_session_remove",
   "athlete_log_session",
   "athlete_log_set",

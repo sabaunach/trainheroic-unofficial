@@ -96,7 +96,11 @@ describe("prescribeAthleteSet", () => {
       results: [{ savedWorkoutSetExerciseId: SWE_ID, sets: [{ param2: 225 }] }],
     });
 
-    expect(result).toEqual({ savedWorkoutSetId: SET_ID, exercisesPrescribed: 1 });
+    expect(result).toEqual({
+      savedWorkoutSetId: SET_ID,
+      exercisesPrescribed: 1,
+      planRowsUpdated: 0,
+    });
     expect(puts).toHaveLength(1);
     expect(puts[0]?.url).toContain(`/athlete/savedworkoutsetexercise/${SWE_ID}`);
     expect(puts.some((p) => p.url.includes("/savedworkoutset/"))).toBe(false);

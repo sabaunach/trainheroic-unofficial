@@ -267,6 +267,25 @@ export const athletePrescribeSetArgsSchema = z.object({
 });
 export type AthletePrescribeSetArgs = z.infer<typeof athletePrescribeSetArgsSchema>;
 
+/**
+ * Args for adding library exercises to an existing block of a personal session (a superset). Each
+ * exercise brings its planned sets, positional like a prescription: `param1` then `param2` in the
+ * exercise's own units.
+ */
+export const athleteAddToBlockArgsSchema = z.object({
+  date: dateString,
+  savedWorkoutSetId: idArgSchema,
+  exercises: z
+    .array(
+      z.object({
+        exerciseId: idArgSchema,
+        sets: z.array(loggedSetSchema).min(1).max(10),
+      }),
+    )
+    .min(1),
+});
+export type AthleteAddToBlockArgs = z.infer<typeof athleteAddToBlockArgsSchema>;
+
 /** Coach variant of {@link athletePrescribeSetArgsSchema}, with the roster athlete to update. */
 export const coachPrescribeSetArgsSchema = athletePrescribeSetArgsSchema.extend({
   athleteId: idArgSchema,
