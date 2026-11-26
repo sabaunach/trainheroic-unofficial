@@ -22,6 +22,7 @@ import {
   type SetWriteMode,
 } from "./exercise-set-payload";
 import { fetchAthleteWorkouts, programWorkoutOnDate } from "./athlete";
+import { planPersonalPlanRows, writePlanRows } from "./athlete-plan-write";
 import { fetchCoachAthleteWorkouts } from "./coach-athlete-calendar";
 import type { Limiter } from "./exercise-util";
 import type { TrainHeroicClient } from "./client";
@@ -258,13 +259,19 @@ export async function logAthleteSet(
  * `param_N_data_M` with every made/completed flag cleared and skips the set-completion PUT.
  *
  * The write replaces the selected exercise's whole prescription, so callers must pass every set
- * they want to keep. An omitted param is cleared rather than preserved.
+ * they want to keep. An omitted param is cleared rather than preserved. On a personal session the
+ * same sets are also written to the session's plan (template), which carries the set count the app
+ * shows; see {@link planPersonalPlanRows}.
  */
 export async function prescribeAthleteSet(
   client: TrainHeroicClient,
   args: { date: string; savedWorkoutSetId: number; results: readonly SetResult[] },
-): Promise<{ savedWorkoutSetId: number; exercisesPrescribed: number }> {
+): Promise<{ savedWorkoutSetId: number; exercisesPrescribed: number; planRowsUpdated: number }> {
   const workouts = await fetchAthleteWorkouts(client, args.date, args.date);
+  // On a personal session the athlete also owns the plan, which is where the app reads the set
+  // count; without this the session keeps showing "1 sets". Coach-scheduled plans are left alone.
+  // Built before any write so a bad plan row fails without a half-applied prescription.
+  const planRows = planPersonalPlanRows(workouts, args.savedWorkoutSetId, args.results);
   const r = await writeSetResults(
     client,
     { role: "athlete" },
@@ -273,7 +280,12 @@ export async function prescribeAthleteSet(
     args.results,
     "prescribe",
   );
-  return { savedWorkoutSetId: r.savedWorkoutSetId, exercisesPrescribed: r.exercisesWritten };
+  const planRowsUpdated = await writePlanRows(client, planRows);
+  return {
+    savedWorkoutSetId: r.savedWorkoutSetId,
+    exercisesPrescribed: r.exercisesWritten,
+    planRowsUpdated,
+  };
 }
 
 /**
